@@ -4,10 +4,10 @@ use std::thread::{self, JoinHandle};
 
 use async_channel::{Receiver, Sender};
 use async_executor::Executor;
-use common_domain::worker::{CancellationToken, TaskHandle, Worker as WorkerPort};
+use common_domain::worker::{CancellationToken, Worker as WorkerPort};
 use common_domain::Error;
 
-use super::StdCancellationToken;
+use super::{StdCancellationToken, TaskGuard};
 
 #[derive(Clone)]
 struct Limiter {
@@ -159,7 +159,7 @@ impl Worker {
     ///
     /// Cancelling the returned handle signals the task cooperatively and
     /// drops it if it does not finish after observing the signal.
-    pub fn spawn<F, Fut>(&self, task: F) -> TaskHandle
+    pub fn spawn<F, Fut>(&self, task: F) -> TaskGuard<StdCancellationToken>
     where
         F: FnOnce(Arc<StdCancellationToken>) -> Fut + Send + 'static,
         Fut: Future<Output = ()> + Send + 'static,
@@ -182,13 +182,13 @@ impl Worker {
             futures_lite::future::or(task, cancelled).await;
         };
         executor.spawn(wrapper).detach();
-        let token = Arc::clone(&token);
-        TaskHandle::new(move || token.cancel())
+        TaskGuard::new(token)
     }
 }
 
 impl WorkerPort for Worker {
     type Token = StdCancellationToken;
+    type Handle = TaskGuard<StdCancellationToken>;
 
     fn run<F, R>(&self, job: F) -> impl Future<Output = R> + Send + 'static
     where
@@ -198,7 +198,7 @@ impl WorkerPort for Worker {
         Worker::run(self, job)
     }
 
-    fn spawn<F, Fut>(&self, task: F) -> TaskHandle
+    fn spawn<F, Fut>(&self, task: F) -> Self::Handle
     where
         F: FnOnce(Arc<Self::Token>) -> Fut + Send + 'static,
         Fut: Future<Output = ()> + Send + 'static,

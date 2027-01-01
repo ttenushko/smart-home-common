@@ -129,7 +129,7 @@ fn spawn_detached_keeps_running() {
     wait_until(|| done.load(Ordering::SeqCst));
 }
 
-fn spawn_via_port<W: WorkerPort>(worker: &W, started: Arc<AtomicBool>) -> TaskHandle {
+fn spawn_via_port<W: WorkerPort>(worker: &W, started: Arc<AtomicBool>) -> W::Handle {
     worker.spawn(move |_cancel: Arc<W::Token>| async move {
         started.store(true, Ordering::SeqCst);
     })
