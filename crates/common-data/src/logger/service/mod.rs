@@ -8,3 +8,4 @@ pub use console_log_watcher::ConsoleLogWatcher;
 #[cfg(target_os = "espidf")]
 pub use esp_log_watcher::EspLogWatcher;
 pub use log_factory_impl::LogFactoryImpl;
+pub use log_watcher_guard::LogWatcherGuard;
