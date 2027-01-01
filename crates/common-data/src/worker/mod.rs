@@ -1,3 +1,3 @@
 pub mod service;
 
-pub use service::{StdCancellationToken, TaskGuard, Worker};
+pub use service::{CancellationWatcher, StdCancellationToken, TaskGuard, Worker};

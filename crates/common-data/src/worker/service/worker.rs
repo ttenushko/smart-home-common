@@ -4,26 +4,26 @@ use std::thread::{self, JoinHandle};
 
 use async_channel::{Receiver, Sender};
 use async_executor::Executor;
-use common_domain::worker::{CancellationToken, Worker as WorkerPort};
+use common_domain::worker::{LaunchMode, Worker as WorkerPort};
 use common_domain::Error;
 
-use super::{StdCancellationToken, TaskGuard};
+use super::{CancellationWatcher, StdCancellationToken, TaskGuard};
 
 #[derive(Clone)]
-struct Limiter {
+pub(super) struct Limiter {
     slots: Sender<()>,
     taken: Receiver<()>,
 }
 
-struct Permit(Receiver<()>);
+pub(super) struct Permit(Receiver<()>);
 
 impl Limiter {
-    fn new(max_pending: usize) -> Self {
-        let (slots, taken) = async_channel::bounded(max_pending);
+    fn new(max_concurrent: usize) -> Self {
+        let (slots, taken) = async_channel::bounded(max_concurrent);
         Self { slots, taken }
     }
 
-    async fn acquire(&self) -> Permit {
+    pub(super) async fn acquire(&self) -> Permit {
         let _ = self.slots.send(()).await;
         Permit(self.taken.clone())
     }
@@ -36,7 +36,7 @@ impl Drop for Permit {
 }
 
 struct Inner {
-    executor: Option<Arc<Executor<'static>>>,
+    executor: Arc<Executor<'static>>,
     limiter: Option<Limiter>,
     stop: Option<Sender<()>>,
     threads: Vec<JoinHandle<()>>,
@@ -70,33 +70,21 @@ impl Worker {
         name_prefix: &str,
         thread_count: usize,
         stack_size: usize,
-        max_pending: usize,
+        max_concurrent: usize,
     ) -> Result<Self, Error> {
         Self::build(
             name_prefix,
             thread_count,
             stack_size,
-            Some(max_pending.max(1)),
+            Some(max_concurrent.max(1)),
         )
-    }
-
-    /// Runs jobs inline on the caller thread; does not support `spawn`.
-    pub fn immediate() -> Self {
-        Self {
-            inner: Arc::new(Inner {
-                executor: None,
-                limiter: None,
-                stop: None,
-                threads: Vec::new(),
-            }),
-        }
     }
 
     fn build(
         name_prefix: &str,
         thread_count: usize,
         stack_size: usize,
-        max_pending: Option<usize>,
+        max_concurrent: Option<usize>,
     ) -> Result<Self, Error> {
         if thread_count == 0 {
             return Err(Error::InvalidArgument);
@@ -122,87 +110,54 @@ impl Worker {
         drop(stop_rx);
         Ok(Self {
             inner: Arc::new(Inner {
-                executor: Some(executor),
-                limiter: max_pending.map(Limiter::new),
+                executor,
+                limiter: max_concurrent.map(Limiter::new),
                 stop: Some(stop),
                 threads,
             }),
         })
     }
 
-    /// Runs a blocking job and returns its typed result.
-    pub fn run<F, R>(&self, job: F) -> impl Future<Output = R> + Send + 'static
+    /// Runs an async task on the worker and returns its handle.
+    ///
+    /// With [`LaunchMode::Lazy`] the task is submitted on the first poll of the
+    /// handle; with [`LaunchMode::Immediate`] it is submitted right away.
+    pub fn run<F, Fut, R>(
+        &self,
+        task: F,
+        launch_mode: LaunchMode,
+    ) -> TaskGuard<StdCancellationToken, R>
     where
-        F: FnOnce() -> R + Send + 'static,
+        F: FnOnce(Arc<CancellationWatcher>) -> Fut + Send + 'static,
+        Fut: Future<Output = R> + Send + 'static,
         R: Send + 'static,
     {
-        let this = self.clone();
-        async move {
-            let executor = match &this.inner.executor {
-                Some(executor) => Arc::clone(executor),
-                None => return job(),
-            };
-            let permit = match &this.inner.limiter {
-                Some(limiter) => Some(limiter.acquire().await),
-                None => None,
-            };
-            executor
-                .spawn(async move {
-                    drop(permit);
-                    job()
-                })
-                .await
-        }
-    }
-
-    /// Spawns an async background task on the worker's executor.
-    ///
-    /// Cancelling the returned handle signals the task cooperatively and
-    /// drops it if it does not finish after observing the signal.
-    pub fn spawn<F, Fut>(&self, task: F) -> TaskGuard<StdCancellationToken>
-    where
-        F: FnOnce(Arc<StdCancellationToken>) -> Fut + Send + 'static,
-        Fut: Future<Output = ()> + Send + 'static,
-    {
-        let Some(executor) = &self.inner.executor else {
-            panic!(
-                "Worker::immediate cannot spawn background tasks; \
-                 use Worker::new(...) instead"
-            );
-        };
         let token = Arc::new(StdCancellationToken::new());
-        let task = task(Arc::clone(&token));
-        let cancelled = {
-            let token = Arc::clone(&token);
-            async move { token.wait_for_cancellation().await }
-        };
-        let wrapper = async move {
-            // Poll the task first so a cooperative task can observe the signal
-            // and finish (synchronous cleanup) before the hard cancel drops it.
-            futures_lite::future::or(task, cancelled).await;
-        };
-        executor.spawn(wrapper).detach();
-        TaskGuard::new(token)
+        let watcher = Arc::new(CancellationWatcher::new(Arc::clone(&token)));
+        let job: std::pin::Pin<Box<dyn Future<Output = R> + Send>> = Box::pin(task(watcher));
+        let mut guard = TaskGuard::new(
+            token,
+            Arc::clone(&self.inner.executor),
+            self.inner.limiter.clone(),
+            job,
+        );
+        if launch_mode == LaunchMode::Immediate {
+            guard.start();
+        }
+        guard
     }
 }
 
 impl WorkerPort for Worker {
-    type Token = StdCancellationToken;
-    type Handle = TaskGuard<StdCancellationToken>;
+    type Watcher = CancellationWatcher;
+    type Handle<R: Send + 'static> = TaskGuard<StdCancellationToken, R>;
 
-    fn run<F, R>(&self, job: F) -> impl Future<Output = R> + Send + 'static
+    fn run<F, Fut, R>(&self, task: F, launch_mode: LaunchMode) -> Self::Handle<R>
     where
-        F: FnOnce() -> R + Send + 'static,
+        F: FnOnce(Arc<Self::Watcher>) -> Fut + Send + 'static,
+        Fut: Future<Output = R> + Send + 'static,
         R: Send + 'static,
     {
-        Worker::run(self, job)
-    }
-
-    fn spawn<F, Fut>(&self, task: F) -> Self::Handle
-    where
-        F: FnOnce(Arc<Self::Token>) -> Fut + Send + 'static,
-        Fut: Future<Output = ()> + Send + 'static,
-    {
-        Worker::spawn(self, task)
+        Worker::run(self, task, launch_mode)
     }
 }

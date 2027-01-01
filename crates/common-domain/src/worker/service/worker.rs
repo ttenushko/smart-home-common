@@ -1,19 +1,15 @@
 use alloc::sync::Arc;
 use core::future::Future;
 
-use crate::worker::{CancellationToken, TaskHandle};
+use crate::worker::{Cancellation, LaunchMode, TaskHandle};
 
 pub trait Worker: Send + Sync {
-    type Token: CancellationToken + 'static;
-    type Handle: TaskHandle;
+    type Watcher: Cancellation + 'static;
+    type Handle<R: Send + 'static>: TaskHandle<R>;
 
-    fn run<F, R>(&self, job: F) -> impl Future<Output = R> + Send + 'static
+    fn run<F, Fut, R>(&self, task: F, launch_mode: LaunchMode) -> Self::Handle<R>
     where
-        F: FnOnce() -> R + Send + 'static,
+        F: FnOnce(Arc<Self::Watcher>) -> Fut + Send + 'static,
+        Fut: Future<Output = R> + Send + 'static,
         R: Send + 'static;
-
-    fn spawn<F, Fut>(&self, task: F) -> Self::Handle
-    where
-        F: FnOnce(Arc<Self::Token>) -> Fut + Send + 'static,
-        Fut: Future<Output = ()> + Send + 'static;
 }
