@@ -1,10 +1,10 @@
 use alloc::sync::Arc;
 use core::future::Future;
 
-use crate::worker::{CancelToken, TaskHandle};
+use crate::worker::{CancellationToken, TaskHandle};
 
 pub trait Worker: Send + Sync {
-    type Token: CancelToken + 'static;
+    type Token: CancellationToken + 'static;
 
     fn run<F, R>(&self, job: F) -> impl Future<Output = R> + Send + 'static
     where

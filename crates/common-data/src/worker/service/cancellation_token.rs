@@ -2,7 +2,7 @@ use std::future::poll_fn;
 use std::sync::{Arc, Mutex};
 use std::task::{Poll, Waker};
 
-use common_domain::worker::CancelToken;
+use common_domain::worker::CancellationToken;
 
 struct State {
     cancelled: bool,
@@ -10,11 +10,11 @@ struct State {
 }
 
 #[derive(Clone)]
-pub struct StdCancelToken {
+pub struct StdCancellationToken {
     state: Arc<Mutex<State>>,
 }
 
-impl StdCancelToken {
+impl StdCancellationToken {
     pub(crate) fn new() -> Self {
         Self {
             state: Arc::new(Mutex::new(State {
@@ -25,7 +25,7 @@ impl StdCancelToken {
     }
 }
 
-impl CancelToken for StdCancelToken {
+impl CancellationToken for StdCancellationToken {
     fn cancel(&self) {
         let wakers = {
             let mut state = lock(&self.state);

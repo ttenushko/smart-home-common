@@ -1,6 +1,6 @@
 use core::future::Future;
 
-pub trait CancelToken: Send + Sync {
+pub trait CancellationToken: Send + Sync {
     /// Marks the token as cancelled and wakes all waiters. Idempotent.
     fn cancel(&self);
     /// Returns `true` once `cancel()` has been called.

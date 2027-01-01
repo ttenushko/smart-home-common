@@ -14,8 +14,8 @@ its toolchain and target.
 
 | Crate | Purpose |
 |---|---|
-| `crates/common-domain` | `#![no_std]` + `alloc`, zero dependencies: `common` (`Error`), ports for `logger` (`Log`, `LogFactory`, `LogWatcher`, `LogLevel`, `LogRecord`, `LogWatcherHandle`, `log_*!` macros), `time` (`TimeProvider`, `Delay`) and `worker` (`Worker`, `CancelToken`, `TaskHandle`) |
-| `crates/common-data` | `std` adapters: `logger` (`LogFactoryImpl` with `LogWatcherGuard` handle, `ConsoleLogWatcher`, `EspLogWatcher` on ESP-IDF), `worker` (thread-pool `Worker`, `StdCancelToken`), `time` (`MonotonicTimeProvider`, `SystemTimeProvider`, `TimerDelay`) |
+| `crates/common-domain` | `#![no_std]` + `alloc`, zero dependencies: `common` (`Error`), ports for `logger` (`Log`, `LogFactory`, `LogWatcher`, `LogLevel`, `LogRecord`, `LogWatcherHandle`, `log_*!` macros), `time` (`TimeProvider`, `Delay`) and `worker` (`Worker`, `CancellationToken`, `TaskHandle`) |
+| `crates/common-data` | `std` adapters: `logger` (`LogFactoryImpl` with `LogWatcherGuard` handle, `ConsoleLogWatcher`, `EspLogWatcher` on ESP-IDF), `worker` (thread-pool `Worker`, `StdCancellationToken`), `time` (`MonotonicTimeProvider`, `SystemTimeProvider`, `TimerDelay`) |
 | `crates/common-test` | Shared fakes (`RecordingWatcher`, `LogRecord`, `FakeTimeProvider`), `support` helpers and tests for the crates above |
 
 ## Development
