@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use common_data::logger::LogFactoryImpl;
-use common_domain::logger::{LogFactory, LogLevel, WatcherHandle};
+use common_domain::logger::{LogFactory, LogLevel, LogWatcherHandle};
 
 use crate::fakes::{FakeTimeProvider, LogRecord, RecordingWatcher};
 
@@ -20,7 +20,7 @@ fn factory_with_watcher() -> (
     LogFactoryImpl,
     FakeTimeProvider,
     Arc<RecordingWatcher>,
-    WatcherHandle,
+    impl LogWatcherHandle,
 ) {
     let time = FakeTimeProvider::new(1_000);
     let factory = LogFactoryImpl::new(Arc::new(time.clone()));
