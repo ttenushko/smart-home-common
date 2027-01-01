@@ -1,3 +1,3 @@
 pub mod service;
 
-pub use service::{Sleeper, TimeProvider};
+pub use service::{Delay, TimeProvider};
