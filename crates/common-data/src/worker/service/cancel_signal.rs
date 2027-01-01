@@ -52,11 +52,7 @@ impl CancelSignal for StdCancelSignal {
             if state.cancelled {
                 return Poll::Ready(());
             }
-            if !state
-                .wakers
-                .iter()
-                .any(|waker| waker.will_wake(cx.waker()))
-            {
+            if !state.wakers.iter().any(|waker| waker.will_wake(cx.waker())) {
                 state.wakers.push(cx.waker().clone());
             }
             Poll::Pending

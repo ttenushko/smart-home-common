@@ -62,11 +62,7 @@ pub struct Worker {
 }
 
 impl Worker {
-    pub fn new(
-        name_prefix: &str,
-        thread_count: usize,
-        stack_size: usize,
-    ) -> Result<Self, Error> {
+    pub fn new(name_prefix: &str, thread_count: usize, stack_size: usize) -> Result<Self, Error> {
         Self::build(name_prefix, thread_count, stack_size, None)
     }
 
