@@ -4,6 +4,7 @@ extern crate alloc;
 
 pub mod common;
 pub mod logger;
+mod macros;
 pub mod time;
 pub mod worker;
 

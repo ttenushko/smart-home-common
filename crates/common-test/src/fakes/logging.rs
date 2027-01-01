@@ -1,7 +1,6 @@
-use std::error::Error;
 use std::sync::{Arc, Mutex};
 
-use common_domain::logger::{LogLevel, LogWatcher};
+use common_domain::logger::{LogLevel, LogRecord as DomainLogRecord, LogWatcher};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogRecord {
@@ -9,7 +8,6 @@ pub struct LogRecord {
     pub time_ms: u64,
     pub level: LogLevel,
     pub message: String,
-    pub error: Option<String>,
 }
 
 #[derive(Clone, Default)]
@@ -28,20 +26,12 @@ impl RecordingWatcher {
 }
 
 impl LogWatcher for RecordingWatcher {
-    fn log_message(
-        &self,
-        tag: &str,
-        time_ms: u64,
-        level: LogLevel,
-        message: &str,
-        error: Option<&dyn Error>,
-    ) {
+    fn log(&self, record: &DomainLogRecord<'_>) {
         self.records.lock().unwrap().push(LogRecord {
-            tag: tag.to_owned(),
-            time_ms,
-            level,
-            message: message.to_owned(),
-            error: error.map(|e| e.to_string()),
+            tag: record.tag.to_owned(),
+            time_ms: record.time_ms,
+            level: record.level,
+            message: record.message.to_string(),
         });
     }
 }
