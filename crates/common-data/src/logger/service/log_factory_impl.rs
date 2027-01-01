@@ -2,13 +2,15 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex, RwLock, Weak};
 
-use common_domain::logger::{Log, LogFactory, LogLevel, LogRecord, LogWatcher, WatcherHandle};
+use common_domain::logger::{Log, LogFactory, LogLevel, LogRecord, LogWatcher, LogWatcherHandle};
 use common_domain::time::TimeProvider;
+
+use super::log_watcher_guard::LogWatcherGuard;
 
 type WatchersSnapshot = Arc<Vec<Arc<dyn LogWatcher>>>;
 type LogByTag = Mutex<HashMap<String, Weak<LogImpl>>>;
 
-struct Inner {
+pub(super) struct Inner {
     watchers: RwLock<WatchersSnapshot>,
     log_by_tag: LogByTag,
     time_provider: Arc<dyn TimeProvider>,
@@ -48,7 +50,7 @@ impl Inner {
         }
     }
 
-    fn remove_watcher(&self, watcher: &Arc<dyn LogWatcher>) {
+    pub(super) fn remove_watcher(&self, watcher: &Arc<dyn LogWatcher>) {
         let mut guard = self
             .watchers
             .write()
@@ -128,9 +130,8 @@ impl LogFactory for LogFactoryImpl {
         log
     }
 
-    fn add_watcher(&self, watcher: Arc<dyn LogWatcher>) -> WatcherHandle {
+    fn add_watcher(&self, watcher: Arc<dyn LogWatcher>) -> impl LogWatcherHandle + use<> {
         self.inner.add_watcher(Arc::clone(&watcher));
-        let inner = Arc::clone(&self.inner);
-        WatcherHandle::new(move || inner.remove_watcher(&watcher))
+        LogWatcherGuard::new(Arc::clone(&self.inner), watcher)
     }
 }
