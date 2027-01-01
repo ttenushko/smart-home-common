@@ -9,6 +9,11 @@ pub enum Error {
     InvalidData,
     Storage,
     Network,
+    Timeout,
+    NotFound,
+    Cancelled,
+    Protocol,
+    Unsupported,
 }
 
 impl fmt::Display for Error {
@@ -21,6 +26,11 @@ impl fmt::Display for Error {
             Self::InvalidData => "invalid data",
             Self::Storage => "storage failure",
             Self::Network => "network failure",
+            Self::Timeout => "operation timed out",
+            Self::NotFound => "not found",
+            Self::Cancelled => "operation cancelled",
+            Self::Protocol => "protocol error",
+            Self::Unsupported => "unsupported operation",
         })
     }
 }
