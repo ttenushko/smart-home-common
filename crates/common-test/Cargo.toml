@@ -1,0 +1,14 @@
+[package]
+name = "common-test"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Shared fakes and tests for the common crates"
+
+[dependencies]
+common-domain = { path = "../common-domain" }
+
+[dev-dependencies]
+common-data = { path = "../common-data" }
+futures-lite = "1"

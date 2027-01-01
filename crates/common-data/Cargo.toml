@@ -1,0 +1,17 @@
+[package]
+name = "common-data"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Shared data layer: adapters implementing common domain ports"
+
+[dependencies]
+async-channel = "1"
+async-executor = "1"
+common-domain = { path = "../common-domain" }
+futures-lite = "1"
+futures-timer = "3"
+
+[target.'cfg(target_os = "espidf")'.dependencies]
+esp-idf-sys = "0.39"
+log = "0.4"
