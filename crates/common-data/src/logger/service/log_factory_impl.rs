@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex, RwLock, Weak};
 
-use common_domain::logger::{Log, LogFactory, LogLevel, LogRecord, LogWatcher, LogWatcherHandle};
+use common_domain::logger::{Log, LogFactory, LogLevel, LogRecord, LogWatcher};
 use common_domain::time::TimeProvider;
 
 use super::log_watcher_guard::LogWatcherGuard;
@@ -111,6 +111,8 @@ impl LogFactoryImpl {
 }
 
 impl LogFactory for LogFactoryImpl {
+    type Handle = LogWatcherGuard;
+
     fn logger(&self, tag: &str) -> Arc<dyn Log> {
         let mut cache = self
             .inner
@@ -130,7 +132,7 @@ impl LogFactory for LogFactoryImpl {
         log
     }
 
-    fn add_watcher(&self, watcher: Arc<dyn LogWatcher>) -> impl LogWatcherHandle + use<> {
+    fn add_watcher(&self, watcher: Arc<dyn LogWatcher>) -> LogWatcherGuard {
         self.inner.add_watcher(Arc::clone(&watcher));
         LogWatcherGuard::new(Arc::clone(&self.inner), watcher)
     }

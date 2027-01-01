@@ -4,7 +4,10 @@ use common_domain::logger::{LogWatcher, LogWatcherHandle};
 
 use super::log_factory_impl::Inner;
 
-pub(super) struct LogWatcherGuard {
+/// Handle returned by [`LogFactoryImpl::add_watcher`](super::LogFactoryImpl).
+///
+/// Removes the watcher on drop unless detached or removed explicitly.
+pub struct LogWatcherGuard {
     inner: Arc<Inner>,
     watcher: Arc<dyn LogWatcher>,
     armed: bool,
