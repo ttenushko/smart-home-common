@@ -15,7 +15,7 @@ its toolchain and target.
 | Crate | Purpose |
 |---|---|
 | `crates/common-domain` | `#![no_std]` + `alloc`, zero dependencies: `common` (`Error`), ports for `logger` (`Log`, `LogFactory`, `LogWatcher`, `LogLevel`), `time` (`TimeProvider`, `Sleeper`) and `worker` (`Worker`, `CancelSignal`, `TaskHandle`) |
-| `crates/common-data` | `std` adapters: `logger` (`LogFactoryImpl`, `ConsoleLogWatcher`, `EspLogWatcher` on ESP-IDF), `worker` (thread-pool `Worker`, `StdCancelSignal`) |
+| `crates/common-data` | `std` adapters: `logger` (`LogFactoryImpl`, `ConsoleLogWatcher`, `EspLogWatcher` on ESP-IDF), `worker` (thread-pool `Worker`, `StdCancelSignal`), `time` (`MonotonicTimeProvider`, `SystemTimeProvider`, `TimerSleeper`) |
 | `crates/common-test` | Shared fakes (`RecordingWatcher`, `LogRecord`, `FakeTimeProvider`), `support` helpers and tests for the crates above |
 
 ## Development

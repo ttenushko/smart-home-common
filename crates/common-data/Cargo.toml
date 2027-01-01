@@ -10,6 +10,8 @@ async-channel = "1"
 async-executor = "1"
 common-domain = { path = "../common-domain" }
 futures-lite = "1"
+futures-timer = "3"
 
 [target.'cfg(target_os = "espidf")'.dependencies]
+esp-idf-sys = "0.39"
 log = "0.4"
