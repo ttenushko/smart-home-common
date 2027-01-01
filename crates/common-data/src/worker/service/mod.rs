@@ -1,5 +1,5 @@
-mod cancel_token;
+mod cancellation_token;
 mod worker;
 
-pub use cancel_token::StdCancelToken;
+pub use cancellation_token::StdCancellationToken;
 pub use worker::Worker;
