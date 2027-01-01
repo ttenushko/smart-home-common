@@ -1,5 +1,6 @@
+use core::future::Future;
 use core::time::Duration;
 
 pub trait Delay: Send + Sync {
-    async fn delay(&self, duration: Duration);
+    fn delay(&self, duration: Duration) -> impl Future<Output = ()> + Send;
 }

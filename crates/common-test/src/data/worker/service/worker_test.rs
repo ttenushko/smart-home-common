@@ -4,7 +4,7 @@ use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
 use common_data::worker::Worker;
-use common_domain::worker::{CancelSignal, TaskHandle, Worker as WorkerPort};
+use common_domain::worker::{CancelToken, TaskHandle, Worker as WorkerPort};
 use futures_lite::future::{block_on, poll_once, zip};
 
 use crate::support::wait_until;
@@ -130,7 +130,7 @@ fn spawn_detached_keeps_running() {
 }
 
 fn spawn_via_port<W: WorkerPort>(worker: &W, started: Arc<AtomicBool>) -> TaskHandle {
-    worker.spawn(move |_cancel: Arc<dyn CancelSignal>| async move {
+    worker.spawn(move |_cancel: Arc<W::Token>| async move {
         started.store(true, Ordering::SeqCst);
     })
 }
@@ -150,7 +150,7 @@ fn implements_domain_worker_port() {
 }
 
 #[test]
-fn spawn_task_observes_cancel_signal_before_stop() {
+fn spawn_task_observes_cancellation_before_stop() {
     let io = Worker::new("t-coop", 1, 1024 * 1024).unwrap();
     let started = Arc::new(AtomicBool::new(false));
     let cleaned = Arc::new(AtomicBool::new(false));
@@ -159,7 +159,7 @@ fn spawn_task_observes_cancel_signal_before_stop() {
 
     let handle = io.spawn(move |cancel| async move {
         started_flag.store(true, Ordering::SeqCst);
-        cancel.cancelled().await;
+        cancel.wait_for_cancellation().await;
         assert!(cancel.is_cancelled());
         cleaned_flag.store(true, Ordering::SeqCst);
     });
