@@ -1,18 +1,18 @@
 use core::time::Duration;
 
-use common_domain::time::Sleeper;
+use common_domain::time::Delay;
 
 #[derive(Debug, Clone, Copy, Default)]
-pub struct TimerSleeper;
+pub struct TimerDelay;
 
-impl TimerSleeper {
+impl TimerDelay {
     pub const fn new() -> Self {
         Self
     }
 }
 
-impl Sleeper for TimerSleeper {
-    async fn sleep(&self, duration: Duration) {
+impl Delay for TimerDelay {
+    async fn delay(&self, duration: Duration) {
         futures_timer::Delay::new(duration).await;
     }
 }
