@@ -4,10 +4,10 @@ use std::thread::{self, JoinHandle};
 
 use async_channel::{Receiver, Sender};
 use async_executor::Executor;
-use common_domain::worker::{CancelToken, TaskHandle, Worker as WorkerPort};
+use common_domain::worker::{CancellationToken, TaskHandle, Worker as WorkerPort};
 use common_domain::Error;
 
-use super::StdCancelToken;
+use super::StdCancellationToken;
 
 #[derive(Clone)]
 struct Limiter {
@@ -161,7 +161,7 @@ impl Worker {
     /// drops it if it does not finish after observing the signal.
     pub fn spawn<F, Fut>(&self, task: F) -> TaskHandle
     where
-        F: FnOnce(Arc<StdCancelToken>) -> Fut + Send + 'static,
+        F: FnOnce(Arc<StdCancellationToken>) -> Fut + Send + 'static,
         Fut: Future<Output = ()> + Send + 'static,
     {
         let Some(executor) = &self.inner.executor else {
@@ -170,7 +170,7 @@ impl Worker {
                  use Worker::new(...) instead"
             );
         };
-        let token = Arc::new(StdCancelToken::new());
+        let token = Arc::new(StdCancellationToken::new());
         let task = task(Arc::clone(&token));
         let cancelled = {
             let token = Arc::clone(&token);
@@ -188,7 +188,7 @@ impl Worker {
 }
 
 impl WorkerPort for Worker {
-    type Token = StdCancelToken;
+    type Token = StdCancellationToken;
 
     fn run<F, R>(&self, job: F) -> impl Future<Output = R> + Send + 'static
     where

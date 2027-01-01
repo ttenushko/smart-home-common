@@ -4,7 +4,7 @@ use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
 use common_data::worker::Worker;
-use common_domain::worker::{CancelToken, TaskHandle, Worker as WorkerPort};
+use common_domain::worker::{CancellationToken, TaskHandle, Worker as WorkerPort};
 use futures_lite::future::{block_on, poll_once, zip};
 
 use crate::support::wait_until;

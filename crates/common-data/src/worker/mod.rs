@@ -1,3 +1,3 @@
 pub mod service;
 
-pub use service::{StdCancelToken, Worker};
+pub use service::{StdCancellationToken, Worker};
