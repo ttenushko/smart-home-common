@@ -6,7 +6,10 @@ license = "MIT OR Apache-2.0"
 description = "Shared data layer: adapters implementing common domain ports"
 
 [dependencies]
+async-channel = "1"
+async-executor = "1"
 common-domain = { path = "../common-domain" }
+futures-lite = "1"
 
 [target.'cfg(target_os = "espidf")'.dependencies]
 log = "0.4"
