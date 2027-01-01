@@ -4,10 +4,10 @@ use std::thread::{self, JoinHandle};
 
 use async_channel::{Receiver, Sender};
 use async_executor::Executor;
-use common_domain::worker::{CancelSignal, TaskHandle, Worker as WorkerPort};
+use common_domain::worker::{CancelToken, TaskHandle, Worker as WorkerPort};
 use common_domain::Error;
 
-use super::StdCancelSignal;
+use super::StdCancelToken;
 
 #[derive(Clone)]
 struct Limiter {
@@ -161,7 +161,7 @@ impl Worker {
     /// drops it if it does not finish after observing the signal.
     pub fn spawn<F, Fut>(&self, task: F) -> TaskHandle
     where
-        F: FnOnce(Arc<dyn CancelSignal>) -> Fut + Send + 'static,
+        F: FnOnce(Arc<StdCancelToken>) -> Fut + Send + 'static,
         Fut: Future<Output = ()> + Send + 'static,
     {
         let Some(executor) = &self.inner.executor else {
@@ -170,11 +170,11 @@ impl Worker {
                  use Worker::new(...) instead"
             );
         };
-        let signal = Arc::new(StdCancelSignal::new());
-        let task = task(Arc::clone(&signal) as Arc<dyn CancelSignal>);
+        let token = Arc::new(StdCancelToken::new());
+        let task = task(Arc::clone(&token));
         let cancelled = {
-            let signal = Arc::clone(&signal) as Arc<dyn CancelSignal>;
-            async move { signal.cancelled().await }
+            let token = Arc::clone(&token);
+            async move { token.wait_for_cancellation().await }
         };
         let wrapper = async move {
             // Poll the task first so a cooperative task can observe the signal
@@ -182,12 +182,14 @@ impl Worker {
             futures_lite::future::or(task, cancelled).await;
         };
         executor.spawn(wrapper).detach();
-        let signal = Arc::clone(&signal);
-        TaskHandle::new(move || signal.cancel())
+        let token = Arc::clone(&token);
+        TaskHandle::new(move || token.cancel())
     }
 }
 
 impl WorkerPort for Worker {
+    type Token = StdCancelToken;
+
     fn run<F, R>(&self, job: F) -> impl Future<Output = R> + Send + 'static
     where
         F: FnOnce() -> R + Send + 'static,
@@ -198,7 +200,7 @@ impl WorkerPort for Worker {
 
     fn spawn<F, Fut>(&self, task: F) -> TaskHandle
     where
-        F: FnOnce(Arc<dyn CancelSignal>) -> Fut + Send + 'static,
+        F: FnOnce(Arc<Self::Token>) -> Fut + Send + 'static,
         Fut: Future<Output = ()> + Send + 'static,
     {
         Worker::spawn(self, task)

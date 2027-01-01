@@ -1,5 +1,5 @@
-mod cancel_signal;
+mod cancel_token;
 mod task_handle;
 
-pub use cancel_signal::CancelSignal;
+pub use cancel_token::CancelToken;
 pub use task_handle::TaskHandle;

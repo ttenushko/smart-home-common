@@ -1,10 +1,8 @@
-use core::future::Future;
-use core::pin::Pin;
 use std::future::poll_fn;
 use std::sync::{Arc, Mutex};
 use std::task::{Poll, Waker};
 
-use common_domain::worker::CancelSignal;
+use common_domain::worker::CancelToken;
 
 struct State {
     cancelled: bool,
@@ -12,11 +10,11 @@ struct State {
 }
 
 #[derive(Clone)]
-pub struct StdCancelSignal {
+pub struct StdCancelToken {
     state: Arc<Mutex<State>>,
 }
 
-impl StdCancelSignal {
+impl StdCancelToken {
     pub(crate) fn new() -> Self {
         Self {
             state: Arc::new(Mutex::new(State {
@@ -27,7 +25,7 @@ impl StdCancelSignal {
     }
 }
 
-impl CancelSignal for StdCancelSignal {
+impl CancelToken for StdCancelToken {
     fn cancel(&self) {
         let wakers = {
             let mut state = lock(&self.state);
@@ -46,8 +44,8 @@ impl CancelSignal for StdCancelSignal {
         lock(&self.state).cancelled
     }
 
-    fn cancelled(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
-        Box::pin(poll_fn(|cx| {
+    async fn wait_for_cancellation(&self) {
+        poll_fn(|cx| {
             let mut state = lock(&self.state);
             if state.cancelled {
                 return Poll::Ready(());
@@ -56,7 +54,8 @@ impl CancelSignal for StdCancelSignal {
                 state.wakers.push(cx.waker().clone());
             }
             Poll::Pending
-        }))
+        })
+        .await
     }
 }
 
