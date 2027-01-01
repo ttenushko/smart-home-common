@@ -7,18 +7,18 @@ use common_domain::time::TimeProvider;
 
 use super::log_watcher_guard::LogWatcherGuard;
 
-type WatchersSnapshot = Arc<Vec<Arc<dyn LogWatcher>>>;
+type LogWatchersSnapshot = Arc<Vec<Arc<dyn LogWatcher>>>;
 type LogByTag = Mutex<HashMap<String, Weak<LogImpl>>>;
 
 pub(super) struct Inner {
-    watchers: RwLock<WatchersSnapshot>,
+    watchers: RwLock<LogWatchersSnapshot>,
     log_by_tag: LogByTag,
     time_provider: Arc<dyn TimeProvider>,
 }
 
 impl Inner {
     fn log(&self, tag: &str, level: LogLevel, message: fmt::Arguments<'_>) {
-        let watchers: WatchersSnapshot = {
+        let watchers: LogWatchersSnapshot = {
             let guard = self
                 .watchers
                 .read()
