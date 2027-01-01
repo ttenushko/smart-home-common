@@ -11,3 +11,4 @@ common-domain = { path = "../common-domain" }
 
 [dev-dependencies]
 common-data = { path = "../common-data" }
+futures-lite = "1"
