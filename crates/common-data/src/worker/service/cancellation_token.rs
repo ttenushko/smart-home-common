@@ -2,7 +2,7 @@ use std::future::poll_fn;
 use std::sync::{Arc, Mutex};
 use std::task::{Poll, Waker};
 
-use common_domain::worker::CancellationToken;
+use common_domain::worker::{Cancellation, CancellationToken};
 
 struct State {
     cancelled: bool,
@@ -25,21 +25,7 @@ impl StdCancellationToken {
     }
 }
 
-impl CancellationToken for StdCancellationToken {
-    fn cancel(&self) {
-        let wakers = {
-            let mut state = lock(&self.state);
-            if state.cancelled {
-                return;
-            }
-            state.cancelled = true;
-            core::mem::take(&mut state.wakers)
-        };
-        for waker in wakers {
-            waker.wake();
-        }
-    }
-
+impl Cancellation for StdCancellationToken {
     fn is_cancelled(&self) -> bool {
         lock(&self.state).cancelled
     }
@@ -56,6 +42,22 @@ impl CancellationToken for StdCancellationToken {
             Poll::Pending
         })
         .await
+    }
+}
+
+impl CancellationToken for StdCancellationToken {
+    fn cancel(&self) {
+        let wakers = {
+            let mut state = lock(&self.state);
+            if state.cancelled {
+                return;
+            }
+            state.cancelled = true;
+            core::mem::take(&mut state.wakers)
+        };
+        for waker in wakers {
+            waker.wake();
+        }
     }
 }
 

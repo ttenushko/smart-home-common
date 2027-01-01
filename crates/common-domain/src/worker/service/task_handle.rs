@@ -1,7 +1,9 @@
-pub trait TaskHandle: Send {
-    /// Cancels the task immediately.
+use core::future::Future;
+
+pub trait TaskHandle<R>: Future<Output = R> + Send {
+    /// Cancels the task and discards its result.
     fn cancel(self);
 
-    /// Keeps the task running after the handle is dropped.
+    /// Starts the task if it has not started yet and keeps it running without a handle.
     fn detach(self);
 }
