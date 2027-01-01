@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/common-domain", "crates/common-data", "crates/common-test"]
+resolver = "2"

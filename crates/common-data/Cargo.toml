@@ -1,0 +1,12 @@
+[package]
+name = "common-data"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Shared data layer: adapters implementing common domain ports"
+
+[dependencies]
+common-domain = { path = "../common-domain" }
+
+[target.'cfg(target_os = "espidf")'.dependencies]
+log = "0.4"
