@@ -1,47 +1,25 @@
-use std::error::Error;
-use std::sync::atomic::{AtomicBool, Ordering};
+use common_domain::logger::{LogLevel, LogRecord, LogWatcher};
 
-use common_domain::logger::{LogLevel, LogWatcher};
-
-#[derive(Debug, Default)]
-pub struct ConsoleLogWatcher {
-    closed: AtomicBool,
-}
+#[derive(Debug, Default, Clone, Copy)]
+pub struct ConsoleLogWatcher;
 
 impl ConsoleLogWatcher {
     pub const fn new() -> Self {
-        Self {
-            closed: AtomicBool::new(false),
-        }
+        Self
     }
 }
 
 impl LogWatcher for ConsoleLogWatcher {
-    fn log_message(
-        &self,
-        tag: &str,
-        _time_ms: u64,
-        level: LogLevel,
-        message: &str,
-        error: Option<&dyn Error>,
-    ) {
-        if self.closed.load(Ordering::Relaxed) {
-            return;
-        }
-        let level = match level {
-            LogLevel::Verbose => "V",
+    fn log(&self, record: &LogRecord<'_>) {
+        let level = match record.level {
+            LogLevel::Trace => "T",
             LogLevel::Debug => "D",
             LogLevel::Info => "I",
-            LogLevel::Warning => "W",
+            LogLevel::Warn => "W",
             LogLevel::Error => "E",
         };
-        match error {
-            Some(err) => println!("{level}/{tag}: {message}: {err}"),
-            None => println!("{level}/{tag}: {message}"),
-        }
-    }
-
-    fn close(&self) {
-        self.closed.store(true, Ordering::Relaxed);
+        let tag = record.tag;
+        let message = record.message;
+        println!("{level}/{tag}: {message}");
     }
 }

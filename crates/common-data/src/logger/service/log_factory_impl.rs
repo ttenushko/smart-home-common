@@ -1,9 +1,8 @@
 use std::collections::HashMap;
-use std::error::Error;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::fmt;
 use std::sync::{Arc, Mutex, RwLock, Weak};
 
-use common_domain::logger::{Log, LogFactory, LogLevel, LogWatcher};
+use common_domain::logger::{Log, LogFactory, LogLevel, LogRecord, LogWatcher, WatcherHandle};
 use common_domain::time::TimeProvider;
 
 type WatchersSnapshot = Arc<Vec<Arc<dyn LogWatcher>>>;
@@ -13,20 +12,10 @@ struct Inner {
     watchers: RwLock<WatchersSnapshot>,
     log_by_tag: LogByTag,
     time_provider: Arc<dyn TimeProvider>,
-    closed: AtomicBool,
 }
 
 impl Inner {
-    fn handle_log_message(
-        &self,
-        tag: &str,
-        level: LogLevel,
-        lazy_msg: &dyn Fn() -> String,
-        error: Option<&dyn Error>,
-    ) {
-        if self.closed.load(Ordering::Relaxed) {
-            return;
-        }
+    fn log(&self, tag: &str, level: LogLevel, message: fmt::Arguments<'_>) {
         let watchers: WatchersSnapshot = {
             let guard = self
                 .watchers
@@ -37,11 +26,35 @@ impl Inner {
         if watchers.is_empty() {
             return;
         }
-        let time_ms = self.time_provider.current_time_ms();
-        let message = lazy_msg();
+        let record = LogRecord {
+            tag,
+            time_ms: self.time_provider.current_time_ms(),
+            level,
+            message,
+        };
         for watcher in watchers.iter() {
-            watcher.log_message(tag, time_ms, level, &message, error);
+            watcher.log(&record);
         }
+    }
+
+    fn add_watcher(&self, watcher: Arc<dyn LogWatcher>) {
+        let mut guard = self
+            .watchers
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let vec = Arc::make_mut(&mut *guard);
+        if !vec.iter().any(|existing| Arc::ptr_eq(existing, &watcher)) {
+            vec.push(watcher);
+        }
+    }
+
+    fn remove_watcher(&self, watcher: &Arc<dyn LogWatcher>) {
+        let mut guard = self
+            .watchers
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let vec = Arc::make_mut(&mut *guard);
+        vec.retain(|existing| !Arc::ptr_eq(existing, watcher));
     }
 }
 
@@ -51,51 +64,30 @@ struct LogImpl {
 }
 
 impl LogImpl {
-    fn dispatch(&self, level: LogLevel, error: Option<&dyn Error>, lazy_msg: &dyn Fn() -> String) {
-        self.inner
-            .handle_log_message(&self.tag, level, lazy_msg, error);
+    fn dispatch(&self, level: LogLevel, message: fmt::Arguments<'_>) {
+        self.inner.log(&self.tag, level, message);
     }
 }
 
 impl Log for LogImpl {
-    fn v(&self, lazy_msg: &dyn Fn() -> String) {
-        self.dispatch(LogLevel::Verbose, None, lazy_msg);
+    fn trace(&self, message: fmt::Arguments<'_>) {
+        self.dispatch(LogLevel::Trace, message);
     }
 
-    fn v_err(&self, error: &dyn Error, lazy_msg: &dyn Fn() -> String) {
-        self.dispatch(LogLevel::Verbose, Some(error), lazy_msg);
+    fn debug(&self, message: fmt::Arguments<'_>) {
+        self.dispatch(LogLevel::Debug, message);
     }
 
-    fn d(&self, lazy_msg: &dyn Fn() -> String) {
-        self.dispatch(LogLevel::Debug, None, lazy_msg);
+    fn info(&self, message: fmt::Arguments<'_>) {
+        self.dispatch(LogLevel::Info, message);
     }
 
-    fn d_err(&self, error: &dyn Error, lazy_msg: &dyn Fn() -> String) {
-        self.dispatch(LogLevel::Debug, Some(error), lazy_msg);
+    fn warn(&self, message: fmt::Arguments<'_>) {
+        self.dispatch(LogLevel::Warn, message);
     }
 
-    fn i(&self, lazy_msg: &dyn Fn() -> String) {
-        self.dispatch(LogLevel::Info, None, lazy_msg);
-    }
-
-    fn i_err(&self, error: &dyn Error, lazy_msg: &dyn Fn() -> String) {
-        self.dispatch(LogLevel::Info, Some(error), lazy_msg);
-    }
-
-    fn w(&self, lazy_msg: &dyn Fn() -> String) {
-        self.dispatch(LogLevel::Warning, None, lazy_msg);
-    }
-
-    fn w_err(&self, error: &dyn Error, lazy_msg: &dyn Fn() -> String) {
-        self.dispatch(LogLevel::Warning, Some(error), lazy_msg);
-    }
-
-    fn e(&self, lazy_msg: &dyn Fn() -> String) {
-        self.dispatch(LogLevel::Error, None, lazy_msg);
-    }
-
-    fn e_err(&self, error: &dyn Error, lazy_msg: &dyn Fn() -> String) {
-        self.dispatch(LogLevel::Error, Some(error), lazy_msg);
+    fn error(&self, message: fmt::Arguments<'_>) {
+        self.dispatch(LogLevel::Error, message);
     }
 }
 
@@ -111,14 +103,13 @@ impl LogFactoryImpl {
                 watchers: RwLock::new(Arc::new(Vec::new())),
                 log_by_tag: Mutex::new(HashMap::new()),
                 time_provider,
-                closed: AtomicBool::new(false),
             }),
         }
     }
 }
 
 impl LogFactory for LogFactoryImpl {
-    fn get(&self, tag: &str) -> Arc<dyn Log> {
+    fn logger(&self, tag: &str) -> Arc<dyn Log> {
         let mut cache = self
             .inner
             .log_by_tag
@@ -137,42 +128,9 @@ impl LogFactory for LogFactoryImpl {
         log
     }
 
-    fn add_watcher(&self, watcher: Arc<dyn LogWatcher>) {
-        let mut guard = self
-            .inner
-            .watchers
-            .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let vec = Arc::make_mut(&mut *guard);
-        if !vec.iter().any(|existing| Arc::ptr_eq(existing, &watcher)) {
-            vec.push(watcher);
-        }
-    }
-
-    fn remove_watcher(&self, watcher: &Arc<dyn LogWatcher>) {
-        let mut guard = self
-            .inner
-            .watchers
-            .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let vec = Arc::make_mut(&mut *guard);
-        vec.retain(|existing| !Arc::ptr_eq(existing, watcher));
-    }
-
-    fn close(&self) {
-        if self.inner.closed.swap(true, Ordering::AcqRel) {
-            return;
-        }
-        let watchers: WatchersSnapshot = {
-            let guard = self
-                .inner
-                .watchers
-                .read()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-            Arc::clone(&guard)
-        };
-        for watcher in watchers.iter() {
-            watcher.close();
-        }
+    fn add_watcher(&self, watcher: Arc<dyn LogWatcher>) -> WatcherHandle {
+        self.inner.add_watcher(Arc::clone(&watcher));
+        let inner = Arc::clone(&self.inner);
+        WatcherHandle::new(move || inner.remove_watcher(&watcher))
     }
 }

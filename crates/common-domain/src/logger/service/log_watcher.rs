@@ -1,16 +1,5 @@
-use core::error::Error;
-
-use crate::logger::model::LogLevel;
+use crate::logger::model::LogRecord;
 
 pub trait LogWatcher: Send + Sync {
-    fn log_message(
-        &self,
-        tag: &str,
-        time_ms: u64,
-        level: LogLevel,
-        message: &str,
-        error: Option<&dyn Error>,
-    );
-
-    fn close(&self) {}
+    fn log(&self, record: &LogRecord<'_>);
 }
